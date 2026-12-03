@@ -14,6 +14,9 @@ def load_products():
     return pd.read_csv("product_info.csv")
 
 products = load_products()
+products = products[
+    products["primary_category"] == "Skincare"
+].copy()
 
 # Website navigation
 page = st.sidebar.radio(
