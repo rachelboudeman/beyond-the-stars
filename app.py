@@ -77,7 +77,7 @@ if page == 'Home':
     a,b,c = st.columns(3)
     a.metric('Skincare products',f'{len(products):,}')
     b.metric('Skincare brands',products['brand_name'].nunique())
-    c.metric('Products with AI analysis',f'{covered:,}')
+    c.metric('Products with model predictions',f'{covered:,}')
     st.divider()
     st.header('Explore by category')
     featured = [('Moisturizers','moisturizers.png','Hydrate and nourish.'),('Cleansers','cleansers.png','Refresh and cleanse.'),('Treatments','treatments.png','Target your skin concerns.')]
@@ -91,7 +91,7 @@ if page == 'Home':
             if target:
                 st.button(f'Explore {label.lower()} →',on_click=explore,args=(target,),key=f'home_{category}')
     st.button('Browse all skincare categories →',on_click=explore)
-    st.caption('AI-generated category imagery for illustration.')
+    st.caption('Category images are digitally generated illustrations, not product photographs.')
     st.divider()
     st.header('Discover skincare differently.')
     for col,(n,title,desc) in zip(st.columns(3), [('01 / DISCOVER','Explore products','Browse skincare products across brands and categories.'),('02 / UNDERSTAND','Beyond the rating','Compare written customer experiences with numerical ratings where model results are available.'),('03 / DECIDE','Shop smarter','Use customer experiences to make more informed decisions.')]):
@@ -99,7 +99,7 @@ if page == 'Home':
             st.markdown(f'<div class="feature-card"><div class="eyebrow">{n}</div><h3>{title}</h3><p>{desc}</p></div>',unsafe_allow_html=True)
     st.divider()
     st.subheader('The intelligence behind your routine')
-    st.write('Beyond the Stars uses natural language processing to explore the relationship between written skincare reviews and star ratings.')
+    st.write('Beyond the Stars uses machine learning and natural language processing to explore the relationship between written skincare reviews and star ratings.')
     st.caption('Academic prototype. Not affiliated with Sephora.')
 
 elif page == 'Product Analysis':
@@ -119,7 +119,7 @@ elif page == 'Product Analysis':
     brand = c.selectbox('Brand',brands)
     if brand != brands[0]:
         filtered = filtered[filtered['brand_name']==brand]
-    if st.checkbox('Only show products with AI analysis'):
+    if st.checkbox('Only show products with model predictions'):
         filtered = filtered[filtered['product_id'].isin(predictions.index)]
     st.caption(f'{len(filtered):,} products available')
     if filtered.empty:
@@ -150,7 +150,8 @@ elif page == 'Product Analysis':
                         except (ValueError,SyntaxError):
                             st.write(str(value))
             st.divider()
-            st.subheader('AI Review Analysis')
+            st.subheader('Review Rating Analysis')
+            st.caption('Using machine learning to compare written reviews with customer star ratings.')
             if selected in predictions.index:
                 result = predictions.loc[selected]
                 actual = float(result['actual_avg'])
@@ -158,14 +159,16 @@ elif page == 'Product Analysis':
                 gap = float(result['difference'])
                 a,b,c = st.columns(3)
                 a.metric('Actual review average', f'{actual:.2f} / 5')
-                b.metric('AI-predicted average', f'{predicted:.2f} / 5')
+                b.metric('Model-predicted average', f'{predicted:.2f} / 5')
                 c.metric('Rating difference', f'{gap:+.2f}')
                 st.caption(f"Based on {int(result['n_reviews']):,} analyzed reviews. Both averages refer to the analyzed review sample, not necessarily the full catalog rating.")
                 st.write('Actual customer rating')
                 st.progress(min(1.0,max(0.0,actual/5)))
                 st.write('Rating predicted from written reviews')
                 st.progress(min(1.0,max(0.0,predicted/5)))
-                if gap < 0:
+                if abs(gap) < 0.10:
+                    st.write('The model-predicted average is very close to the actual customer rating.')
+                elif gap < 0:
                     st.write('The model predicts a lower average rating from the written reviews than customers actually assigned.')
                 elif gap > 0:
                     st.write('The model predicts a higher average rating from the written reviews than customers actually assigned.')
@@ -175,7 +178,7 @@ elif page == 'Product Analysis':
                     st.caption('Small review sample: interpret this comparison with extra caution.')
                 st.caption('A rating gap can reflect model error or systematic prediction bias. It does not prove that the listed rating is misleading or that the product is effective.')
             else:
-                st.info('AI review analysis is not available for this product.')
+                st.info('Model predictions are not available for this product.')
 
 else:
     st.title('The Science Behind the Stars')
