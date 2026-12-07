@@ -24,7 +24,16 @@ def load_products():
     df['display_name'] = df['brand_name'].fillna('') + ' — ' + df['product_name'].fillna('')
     return df
 
+@st.cache_data
+def load_predictions():
+    path = BASE / 'product_predictions.csv'
+    if not path.exists():
+        return pd.DataFrame(columns=['product_id','actual_avg','predicted_avg','n_reviews','mismatch_share','difference']).set_index('product_id')
+    return pd.read_csv(path, dtype={'product_id': str}).set_index('product_id')
+
 products = load_products()
+predictions = load_predictions()
+covered = products['product_id'].isin(predictions.index).sum()
 categories = sorted(products['secondary_category'].dropna().unique().tolist())
 
 def show_image(name):
@@ -68,7 +77,7 @@ if page == 'Home':
     a,b,c = st.columns(3)
     a.metric('Skincare products',f'{len(products):,}')
     b.metric('Skincare brands',products['brand_name'].nunique())
-    c.metric('Rating scale','1–5 stars')
+    c.metric('Products with AI analysis',f'{covered:,}')
     st.divider()
     st.header('Explore by category')
     featured = [('Moisturizers','moisturizers.png','Hydrate and nourish.'),('Cleansers','cleansers.png','Refresh and cleanse.'),('Treatments','treatments.png','Target your skin concerns.')]
@@ -110,6 +119,8 @@ elif page == 'Product Analysis':
     brand = c.selectbox('Brand',brands)
     if brand != brands[0]:
         filtered = filtered[filtered['brand_name']==brand]
+    if st.checkbox('Only show products with AI analysis'):
+        filtered = filtered[filtered['product_id'].isin(predictions.index)]
     st.caption(f'{len(filtered):,} products available')
     if filtered.empty:
         st.warning('No products match these filters.')
@@ -140,12 +151,31 @@ elif page == 'Product Analysis':
                             st.write(str(value))
             st.divider()
             st.subheader('AI Review Analysis')
-            a,b,c = st.columns(3)
-            a.metric('Actual review average','—')
-            b.metric('AI-predicted average','—')
-            c.metric('Rating difference','—')
-            st.info('Product-level model predictions have not yet been connected to this prototype.')
-            st.caption('Predicted ratings are not necessarily more accurate than actual customer ratings.')
+            if selected in predictions.index:
+                result = predictions.loc[selected]
+                actual = float(result['actual_avg'])
+                predicted = float(result['predicted_avg'])
+                gap = float(result['difference'])
+                a,b,c = st.columns(3)
+                a.metric('Actual review average', f'{actual:.2f} / 5')
+                b.metric('AI-predicted average', f'{predicted:.2f} / 5')
+                c.metric('Rating difference', f'{gap:+.2f}')
+                st.caption(f"Based on {int(result['n_reviews']):,} analyzed reviews. Both averages refer to the analyzed review sample, not necessarily the full catalog rating.")
+                st.write('Actual customer rating')
+                st.progress(min(1.0,max(0.0,actual/5)))
+                st.write('Rating predicted from written reviews')
+                st.progress(min(1.0,max(0.0,predicted/5)))
+                if gap < 0:
+                    st.write('The model predicts a lower average rating from the written reviews than customers actually assigned.')
+                elif gap > 0:
+                    st.write('The model predicts a higher average rating from the written reviews than customers actually assigned.')
+                else:
+                    st.write('The actual and predicted averages are aligned at the reported precision.')
+                if result['n_reviews'] < 30:
+                    st.caption('Small review sample: interpret this comparison with extra caution.')
+                st.caption('A rating gap can reflect model error or systematic prediction bias. It does not prove that the listed rating is misleading or that the product is effective.')
+            else:
+                st.info('AI review analysis is not available for this product.')
 
 else:
     st.title('The Science Behind the Stars')
@@ -168,7 +198,8 @@ else:
     st.divider()
     st.subheader('03 / Model Evaluation')
     st.write('Evaluate on held-out reviews against a baseline. For classification, report accuracy and macro-F1; MAE can also capture the size of rating errors.')
-    st.info('Product-level predictions are not yet connected to the website.')
+    st.write(f'Product-level predictions are available for {covered:,} products in the skincare catalog. We compare actual and predicted averages from the analyzed reviews for each product.')
+    st.caption('These aggregated predictions are not a held-out evaluation metric. The exported file does not identify training or test membership.')
     st.divider()
     st.subheader('04 / Limitations and Future Expansion')
     st.markdown('- Reviews are subjective and may not represent every shopper.\n- Rating differences can reflect model error.\n- Historical prices and formulations may change.\n- The model has not been validated on other beauty categories.\n- Predictions do not establish individual product effectiveness.')
