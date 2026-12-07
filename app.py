@@ -25,6 +25,22 @@ def load_products():
 products = load_products()
 categories = sorted(products['primary_category'].dropna().unique().tolist())
 
+from PIL import Image, ImageOps
+
+def show_category_image(filename):
+    image = Image.open(filename)
+    image = ImageOps.fit(
+        image,
+        (600, 900),
+        method=Image.Resampling.LANCZOS
+    )
+    st.image(image, use_container_width=True)
+
+show_category_image("skincare.png")
+show_category_image("makeup.png")
+show_category_image("haircare.png")
+show_category_image("fragrance.png")
+
 def show_image(name):
     path = BASE / name
     if path.exists():
