@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 from pathlib import Path
 import ast
+from PIL import Image, ImageOps
 
 st.set_page_config(page_title='Beyond the Stars', page_icon='✨', layout='wide')
 BASE = Path(__file__).resolve().parent
@@ -25,26 +26,19 @@ def load_products():
 products = load_products()
 categories = sorted(products['primary_category'].dropna().unique().tolist())
 
-from PIL import Image, ImageOps
-
-def show_category_image(filename):
-    image = Image.open(filename)
-    image = ImageOps.fit(
-        image,
-        (600, 900),
-        method=Image.Resampling.LANCZOS
-    )
-    st.image(image, use_container_width=True)
-
-show_category_image("skincare.png")
-show_category_image("makeup.png")
-show_category_image("haircare.png")
-show_category_image("fragrance.png")
-
 def show_image(name):
     path = BASE / name
     if path.exists():
         st.image(str(path), use_container_width=True)
+    else:
+        st.caption(f'Image not yet uploaded: {name}')
+
+def show_category_image(name):
+    path = BASE / name
+    if path.exists():
+        with Image.open(path) as image:
+            resized = ImageOps.fit(image.convert('RGB'), (600, 900), method=Image.Resampling.LANCZOS)
+            st.image(resized, use_container_width=True)
     else:
         st.caption(f'Image not yet uploaded: {name}')
 
@@ -77,7 +71,7 @@ if page == 'Home':
     featured = [('Skincare','skincare.png','Care for your skin.'),('Makeup','makeup.png','Express your style.'),('Hair','haircare.png','Find your hair essentials.'),('Fragrance','fragrance.png','Discover your signature scent.')]
     for col,(category,img,description) in zip(st.columns(4),featured):
         with col:
-            show_image(img)
+            show_category_image(img)
             label = 'Haircare' if category == 'Hair' else category
             st.subheader(label)
             st.caption(description)
@@ -174,5 +168,12 @@ else:
     st.divider()
     st.subheader('03 / Model Evaluation')
     st.write('Evaluate on held-out reviews against a baseline. For classification, report accuracy and macro-F1; MAE can also capture the size of rating errors.')
+    st.info('Final model results and benchmark comparisons are pending.')
+    st.divider()
+    st.subheader('04 / Limitations and Future Expansion')
+    st.markdown('- Reviews are subjective and may not represent every shopper.\n- Rating differences can reflect model error.\n- Historical prices and formulations may change.\n- Performance outside skincare requires additional review data and evaluation.\n- Predictions do not establish individual product effectiveness.')
+    st.caption('Beyond the Stars | SI 465 Final Project | University of Michigan')
+
+
 
 
